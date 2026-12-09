@@ -112,8 +112,8 @@ class BatchResponse:
 @dataclass
 class ComparisonRequest:
     """Compare multiple algorithms on identical spectrum."""
-    schema_version: str = "1.0"
     spectrum: SpectrumRequest
+    schema_version: str = "1.0"
     algorithms: List[str] = field(default_factory=lambda: ["impossible", "specdenoise_t0"])
     options: Dict[str, Any] = field(default_factory=dict)
 
