@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpecDenoise - Spectral Denoising Platform</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>SpecDenoise</h1>
+            <p class="tagline">Neutral-loss-guided denoising for MS/MS spectra</p>
+            <nav>
+                <a href="/" class="active">Denoise</a>
+                <a href="/compare">Compare</a>
+                <a href="/batch">Batch</a>
+                <a href="/docs" target="_blank">API Docs</a>
+                <a href="/mcp">MCP</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="input-section">
+            <h2>Input Spectrum</h2>
+            
+            <div class="form-group">
+                <label for="precursor-mz">Precursor m/z:</label>
+                <input type="number" id="precursor-mz" step="0.0001" required>
+            </div>
+
+            <div class="form-group">
+                <label for="polarity">Polarity:</label>
+                <select id="polarity">
+                    <option value="positive">Positive</option>
+                    <option value="negative">Negative</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="charge">Charge:</label>
+                <select id="charge">
+                    <option value="1">+1</option>
+                    <option value="-1">-1</option>
+                    <option value="2">+2</option>
+                    <option value="-2">-2</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="formula">Molecular Formula (optional):</label>
+                <input type="text" id="formula" placeholder="e.g., C6H12O6">
+            </div>
+
+            <div class="form-group">
+                <label for="adduct">Adduct (optional):</label>
+                <input type="text" id="adduct" placeholder="e.g., [M+H]+">
+            </div>
+
+            <div class="form-group">
+                <label for="peaks">Peaks (m/z:intensity, one per line):</label>
+                <textarea id="peaks" rows="10" placeholder="85.0284:100&#10;101.0441:42&#10;119.0340:78"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="electronic" checked>
+                    Enable electronic noise filtering
+                </label>
+            </div>
+
+            <button id="denoise-btn" class="btn-primary">Denoise Spectrum</button>
+        </section>
+
+        <section class="results-section" id="results" style="display:none;">
+            <h2>Results</h2>
+            
+            <div class="summary">
+                <div class="stat">
+                    <span class="label">Status:</span>
+                    <span class="value" id="status"></span>
+                </div>
+                <div class="stat">
+                    <span class="label">Original Peaks:</span>
+                    <span class="value" id="original-count"></span>
+                </div>
+                <div class="stat">
+                    <span class="label">Retained:</span>
+                    <span class="value" id="retained-count"></span>
+                </div>
+                <div class="stat">
+                    <span class="label">Removed:</span>
+                    <span class="value" id="removed-count"></span>
+                </div>
+                <div class="stat">
+                    <span class="label">Intensity Retained:</span>
+                    <span class="value" id="intensity-fraction"></span>
+                </div>
+                <div class="stat">
+                    <span class="label">Runtime:</span>
+                    <span class="value" id="runtime"></span>
+                </div>
+            </div>
+
+            <div class="spectrum-plot" id="spectrum-plot"></div>
+
+            <div class="decisions-table">
+                <h3>Peak Decisions</h3>
+                <table id="decisions-table">
+                    <thead>
+                        <tr>
+                            <th>m/z</th>
+                            <th>Intensity</th>
+                            <th>Decision</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="decisions-body"></tbody>
+                </table>
+            </div>
+
+            <div class="candidates-section" id="candidates-section" style="display:none;">
+                <h3>Formula Candidates (T0 Mode)</h3>
+                <table id="candidates-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Formula</th>
+                            <th>Score</th>
+                            <th>Explained Fraction</th>
+                        </tr>
+                    </thead>
+                    <tbody id="candidates-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="error-section" id="error" style="display:none;">
+            <h2>Error</h2>
+            <p id="error-message"></p>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>West Coast Metabolomics Center | 
+               <a href="https://github.com/FanzhouKong/project_hoffman" target="_blank">Upstream: Project Hoffman</a> |
+               <a href="/docs" target="_blank">API Documentation</a>
+            </p>
+        </div>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
