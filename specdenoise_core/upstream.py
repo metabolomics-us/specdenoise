@@ -23,7 +23,7 @@ UPSTREAM_VERSION = "1.3.1"  # From specdenoise/__init__.py
 
 # Import upstream modules (installed as dependency)
 try:
-    from specdenoise import denoise as upstream_denoise
+    import specdenoise
     from specdenoise import formula as upstream_formula
     from specdenoise import losses as upstream_losses
 except ImportError:
@@ -95,7 +95,7 @@ def call_upstream(
         params = UpstreamParams()
     
     # Convert to upstream Params dataclass
-    up_params = upstream_denoise.Params(
+    up_params = specdenoise.Params(
         tol_ppm=params.tol_ppm,
         tol_abs=params.tol_abs,
         tol_precursor=params.tol_precursor,
@@ -118,7 +118,7 @@ def call_upstream(
     )
     
     # Call upstream
-    result = upstream_denoise.denoise(
+    result = specdenoise.denoise(
         mz, inten, precursor_mz,
         formula=formula,
         adduct=adduct,
