@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpecDenoise MCP Server</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .mcp-container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .tool-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin: 1rem 0;
+        }
+        .tool-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        .tool-description {
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+        .code-block {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 0.25rem;
+            padding: 1rem;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.875rem;
+        }
+        .endpoint {
+            background: var(--primary);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.25rem;
+            display: inline-block;
+            font-family: monospace;
+            margin: 0.5rem 0;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>🔌 SpecDenoise MCP Server</h1>
+            <p class="tagline">Model Context Protocol for AI agents</p>
+            <nav>
+                <a href="/">← Back to Denoise</a>
+                <a href="/docs" target="_blank">API Docs</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="mcp-container">
+            <section>
+                <h2>What is MCP?</h2>
+                <p>Model Context Protocol (MCP) enables AI agents to use SpecDenoise as a tool for spectral denoising. MCP servers expose capabilities as tools that AI assistants can call.</p>
+                
+                <h3>Connection Details</h3>
+                <div class="endpoint">https://specdenoise.metabolomics.us/mcp</div>
+                
+                <h3>Available Tools</h3>
+                
+                <div class="tool-card">
+                    <div class="tool-name">denoise_spectrum</div>
+                    <div class="tool-description">Denoise a single MS/MS spectrum using the SpecDenoise algorithm</div>
+                    <div class="code-block">
+{
+  "name": "denoise_spectrum",
+  "arguments": {
+    "precursor_mz": 181.0707,
+    "polarity": "positive",
+    "charge": 1,
+    "formula": "C6H12O6",
+    "adduct": "[M+H]+",
+    "peaks": [
+      [85.0284, 100.0],
+      [101.0441, 42.0],
+      [119.0340, 78.0]
+    ],
+    "strategy": "auto"
+  }
+}
+                    </div>
+                </div>
+                
+                <div class="tool-card">
+                    <div class="tool-name">get_capabilities</div>
+                    <div class="tool-description">Get SpecDenoise server capabilities and limits</div>
+                    <div class="code-block">
+{
+  "name": "get_capabilities",
+  "arguments": {}
+}
+                    </div>
+                </div>
+                
+                <div class="tool-card">
+                    <div class="tool-name">list_reason_codes</div>
+                    <div class="tool-description">List all denoising reason codes and their meanings</div>
+                    <div class="code-block">
+{
+  "name": "list_reason_codes",
+  "arguments": {}
+}
+                    </div>
+                </div>
+            </section>
+            
+            <section>
+                <h2>Usage Example</h2>
+                <p>To use SpecDenoise via MCP, configure your AI agent with the MCP server URL:</p>
+                <div class="code-block">
+// Example: Claude Desktop MCP configuration
+{
+  "mcpServers": {
+    "specdenoise": {
+      "url": "https://specdenoise.metabolomics.us/mcp",
+      "transport": "sse"
+    }
+  }
+}
+                </div>
+                
+                <h3>Response Format</h3>
+                <p>The denoise_spectrum tool returns:</p>
+                <div class="code-block">
+{
+  "status": "success",
+  "algorithm": "specdenoise v1.3.1",
+  "strategy": "t1",
+  "runtime_ms": 1.59,
+  "original_peaks": 5,
+  "retained_peaks": 3,
+  "removed_peaks": 2,
+  "intensity_retained": 0.796,
+  "denoised_spectrum": [...],
+  "decisions": [...]
+}
+                </div>
+            </section>
+            
+            <section>
+                <h2>Implementation Status</h2>
+                <p><strong>Status:</strong> 🚧 MCP server implementation in progress</p>
+                <p>The MCP server package is installed (mcp 2.3.0) and ready for implementation. The server will be available at the endpoint above once deployment is complete.</p>
+                
+                <h3>Current API Alternative</h3>
+                <p>For now, you can use the REST API directly:</p>
+                <div class="code-block">
+curl -X POST https://specdenoise.metabolomics.us/v1/classify \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "precursor_mz": 181.0707,
+    "polarity": "positive",
+    "charge": 1,
+    "peaks": [[85.0284, 100.0], [101.0441, 42.0]]
+  }'
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>SpecDenoise Platform | <a href="https://github.com/metabolomics-us/specdenoise">GitHub</a> | <a href="/docs">API Docs</a></p>
+        </div>
+    </footer>
+</body>
+</html>

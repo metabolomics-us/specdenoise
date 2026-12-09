@@ -439,6 +439,12 @@ def create_app(config: Config) -> FastAPI:
             "upstream_repo": "https://github.com/FanzhouKong/project_hoffman",
         })
     
+    # MCP server endpoint (placeholder - will be implemented)
+    @app.get("/mcp", include_in_schema=False)
+    async def mcp_guide() -> Response:
+        """Serve MCP connection guide."""
+        return FileResponse(static_dir / "mcp.html", media_type="text/html")
+    
     # Static file serving
     static_dir = Path(__file__).resolve().parent / "static"
     
