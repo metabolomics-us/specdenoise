@@ -186,8 +186,8 @@ async def main() -> None:
     log.info(f"Algorithm: specdenoise v{get_upstream_version()}")
     log.info(f"Upstream commit: {get_upstream_commit()}")
     
-    # Run with stdio transport
-    await mcp.run_stdio_async()
+    # Run with SSE transport on port 8311
+    await mcp.run_sse_async(host="127.0.0.1", port=8311)
 
 
 if __name__ == "__main__":
