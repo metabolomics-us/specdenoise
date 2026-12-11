@@ -187,11 +187,19 @@ async def main() -> None:
     log.info(f"Upstream commit: {get_upstream_commit()}")
     
     # Run with SSE transport on port 8311
-    # Disable transport security for external access
+    # Allow external access with proper host validation
+    from mcp.server.transport_security import TransportSecuritySettings
+    
+    security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=False,
+        allowed_hosts=["specdenoise.mcp.metabolomics.us:*", "127.0.0.1:*", "localhost:*"],
+        allowed_origins=["https://specdenoise.mcp.metabolomics.us", "http://127.0.0.1:*", "http://localhost:*"],
+    )
+    
     await mcp.run_sse_async(
         host="127.0.0.1",
         port=8311,
-        transport_security=None
+        transport_security=security
     )
 
 
