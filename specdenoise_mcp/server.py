@@ -18,7 +18,7 @@ from mcp_types import (
     ToolAnnotations,
 )
 
-from specdenoise_core.contracts import SpectrumRequest, DenoisingStrategy
+from specdenoise_core.contracts import SpectrumRequest
 from specdenoise_core.engine import denoise_spectrum as engine_denoise
 from specdenoise_core.upstream import (
     get_upstream_version,
@@ -77,7 +77,7 @@ async def denoise_spectrum_tool(
             formula=formula,
             adduct=adduct,
             peaks=peaks or [],
-            strategy=DenoisingStrategy(strategy),
+            strategy=strategy,
         )
         
         # Run denoising
