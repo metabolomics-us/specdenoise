@@ -187,12 +187,7 @@ async def main() -> None:
     log.info(f"Upstream commit: {get_upstream_commit()}")
     
     # Run with stdio transport
-    async with mcp.run_stdio_async() as (read_stream, write_stream):
-        await mcp._mcp_server.run(
-            read_stream,
-            write_stream,
-            mcp._mcp_server.create_initialization_options(),
-        )
+    await mcp.run_stdio_async()
 
 
 if __name__ == "__main__":
