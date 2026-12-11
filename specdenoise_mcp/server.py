@@ -187,7 +187,12 @@ async def main() -> None:
     log.info(f"Upstream commit: {get_upstream_commit()}")
     
     # Run with SSE transport on port 8311
-    await mcp.run_sse_async(host="127.0.0.1", port=8311)
+    # Disable transport security for external access
+    await mcp.run_sse_async(
+        host="127.0.0.1",
+        port=8311,
+        transport_security=None
+    )
 
 
 if __name__ == "__main__":
