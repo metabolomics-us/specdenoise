@@ -303,9 +303,15 @@ def create_app(config: Config) -> FastAPI:
     @app.get("/healthz")
     async def healthz() -> Response:
         """Health check endpoint."""
+        import subprocess
+        try:
+            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent.parent, stderr=subprocess.DEVNULL, timeout=2).decode().strip()
+        except Exception:
+            commit = "unknown"
         return _json(200, {
             "status": "ok",
             "version": "1.0.0",
+            "commit": commit,
             "pending": state["pending"],
         })
     
