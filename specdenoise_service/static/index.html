@@ -14,6 +14,7 @@
             <nav>
                 <a href="/" class="active">Denoise</a>
                 <a href="/docs" target="_blank">API Docs</a>
+                <a href="/mcp">MCP guide</a>
                 <a href="/healthz">Status</a>
             </nav>
         </div>
@@ -39,6 +40,7 @@
             <div class="form-group">
                 <label for="charge">Charge:</label>
                 <select id="charge">
+                    <option value="">From adduct or polarity</option>
                     <option value="1">+1</option>
                     <option value="-1">-1</option>
                     <option value="2">+2</option>
@@ -71,7 +73,7 @@
             <button id="denoise-btn" class="btn-primary">Denoise Spectrum</button>
         </section>
 
-        <section class="results-section" id="results" style="display:none;">
+        <section class="results-section" id="results" hidden>
             <h2>Results</h2>
             
             <div class="summary">
@@ -101,7 +103,12 @@
                 </div>
             </div>
 
-            <div class="spectrum-plot" id="spectrum-plot"></div>
+            <figure class="spectrum-plot" id="spectrum-plot" hidden>
+                <canvas id="peak-chart" width="720" height="300" role="img"
+                        aria-label="Spectrum plotted by mass-to-charge ratio and relative intensity"></canvas>
+                <figcaption><span class="decision-retained">Retained</span> ·
+                    <span class="decision-removed">Removed</span></figcaption>
+            </figure>
 
             <div class="decisions-table">
                 <h3>Peak Decisions</h3>
@@ -118,7 +125,7 @@
                 </table>
             </div>
 
-            <div class="candidates-section" id="candidates-section" style="display:none;">
+            <div class="candidates-section" id="candidates-section" hidden>
                 <h3>Formula Candidates (T0 Mode)</h3>
                 <table id="candidates-table">
                     <thead>
@@ -134,7 +141,7 @@
             </div>
         </section>
 
-        <section class="error-section" id="error" style="display:none;">
+        <section class="error-section" id="error" hidden>
             <h2>Error</h2>
             <p id="error-message"></p>
         </section>

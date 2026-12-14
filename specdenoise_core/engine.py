@@ -10,15 +10,13 @@ It wraps the upstream Project Hoffman implementation and adds:
 from __future__ import annotations
 
 import hashlib
+import logging
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from specdenoise_core.contracts import (
-    AlgorithmResult,
-    ComparisonResponse,
     FormulaCandidate,
     PeakDecision,
     SpectrumRequest,
@@ -28,30 +26,38 @@ from specdenoise_core.upstream import (
     UpstreamParams,
     call_upstream,
     get_reason_codes,
+    parse_adduct,
     get_upstream_commit,
     get_upstream_version,
 )
 
 
-def compute_fingerprint(spectrum: SpectrumRequest) -> str:
+log = logging.getLogger(__name__)
+
+
+def compute_fingerprint(spectrum: SpectrumRequest, strategy: str | None = None) -> str:
     """Compute reproducible fingerprint of spectrum and parameters."""
-    # Use sorted peaks for determinism
-    peaks_sorted = sorted(spectrum.peaks)
-    content = f"{spectrum.precursor_mz}:{spectrum.charge}:{spectrum.formula}:{peaks_sorted}"
+    options = {**spectrum.options, "strategy": strategy or spectrum.options.get("strategy", "auto")}
+    content = repr((
+        spectrum.precursor_mz, spectrum.polarity, spectrum.charge,
+        spectrum.formula, spectrum.adduct, spectrum.peaks,
+        sorted(options.items()),
+    ))
     return hashlib.sha256(content.encode()).hexdigest()[:16]
 
 
 def denoise_spectrum(
     request: SpectrumRequest,
-    strategy: str = "auto"
+    strategy: str | None = None
 ) -> SpectrumResponse:
     """Denoise a single spectrum using SpecDenoise.
     
     This is the primary entry point for all denoising requests.
     """
-    start_time = time.time()
+    strategy = strategy if strategy is not None else request.options.get("strategy", "auto")
+    start_time = time.monotonic()
     request_id = str(uuid.uuid4())
-    fingerprint = compute_fingerprint(request)
+    fingerprint = compute_fingerprint(request, strategy)
     
     # Convert request to arrays
     if not request.peaks:
@@ -67,7 +73,7 @@ def denoise_spectrum(
             status="unsupported",
             denoising_applied=False,
             warnings=["No peaks provided"],
-            runtime_ms=(time.time() - start_time) * 1000,
+            runtime_ms=(time.monotonic() - start_time) * 1000,
             original_peak_count=0,
             retained_peak_count=0,
             removed_peak_count=0,
@@ -91,7 +97,12 @@ def denoise_spectrum(
         tol_abs=request.options.get("tol_abs", 0.003),
     )
     
-    # Call upstream
+    adduct = parse_adduct(request.adduct) if request.adduct else None
+    charge = adduct[2] if adduct else request.charge
+
+    # Hoffman can emit preliminary decisions on unsupported input. Keep that
+    # input intact and report the reason instead of treating it as denoised.
+    warning = None
     try:
         result = call_upstream(
             mz=mz,
@@ -99,10 +110,20 @@ def denoise_spectrum(
             precursor_mz=request.precursor_mz,
             formula=request.formula,
             adduct=request.adduct,
-            charge=request.charge,
+            charge=charge,
             params=params,
         )
-    except Exception as e:
+        if not result.applied:
+            warning = "Project Hoffman supports singly charged precursors"
+        elif strategy == "t1" and result.tier != 1:
+            warning = "T1 requires a precursor formula consistent with the precursor m/z"
+        if warning:
+            result.applied = False
+            result.keep = np.ones(len(mz), dtype=bool)
+            result.reason = np.full(len(mz), 6)
+            result.candidates = None
+    except Exception:
+        log.exception("Project Hoffman execution failed for %s", request_id)
         return SpectrumResponse(
             request_id=request_id,
             spectrum_id=request.spectrum_id,
@@ -114,8 +135,8 @@ def denoise_spectrum(
             effective_config={},
             status="failed",
             denoising_applied=False,
-            warnings=[f"Denoising failed: {str(e)}"],
-            runtime_ms=(time.time() - start_time) * 1000,
+            warnings=["Project Hoffman execution failed"],
+            runtime_ms=(time.monotonic() - start_time) * 1000,
             original_peak_count=len(request.peaks),
             retained_peak_count=0,
             removed_peak_count=0,
@@ -130,7 +151,6 @@ def denoise_spectrum(
     reason_codes = get_reason_codes()
     decisions = []
     retained_peaks = []
-    removed_peaks = []
     
     for i, (m, intensity) in enumerate(zip(mz, inten)):
         retained = bool(result.keep[i])
@@ -146,8 +166,6 @@ def denoise_spectrum(
         
         if retained:
             retained_peaks.append((float(m), float(intensity)))
-        else:
-            removed_peaks.append((float(m), float(intensity)))
     
     # Build formula candidates if T0
     candidates = None
@@ -168,7 +186,9 @@ def denoise_spectrum(
     retained_intensity = float(inten[result.keep].sum())
     retained_fraction = retained_intensity / total_intensity if total_intensity > 0 else 0.0
     
-    effective_strategy = f"t{result.tier}" if result.applied else strategy
+    effective_strategy = strategy
+    if result.applied:
+        effective_strategy = "free" if strategy == "free" or result.overflow else f"t{result.tier}"
     
     return SpectrumResponse(
         request_id=request_id,
@@ -185,8 +205,8 @@ def denoise_spectrum(
         },
         status="success" if result.applied else "unsupported",
         denoising_applied=result.applied,
-        warnings=[],
-        runtime_ms=(time.time() - start_time) * 1000,
+        warnings=[warning] if warning else [],
+        runtime_ms=(time.monotonic() - start_time) * 1000,
         original_peak_count=len(request.peaks),
         retained_peak_count=int(result.keep.sum()),
         removed_peak_count=int((~result.keep).sum()),
@@ -196,7 +216,7 @@ def denoise_spectrum(
         decisions=decisions,
         candidates=candidates,
         overflow=result.overflow,
-        fallback=not result.applied,
+        fallback=not result.applied or result.overflow,
         recalibration_offset=result.offset,
         fingerprint=fingerprint,
     )

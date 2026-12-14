@@ -63,7 +63,7 @@ pip install -r requirements.txt
 ### Start the REST API
 
 ```bash
-python -m specdenoise_service --config config.example.yaml
+python -m specdenoise_service --config specdenoise_service/config.example.yaml
 ```
 
 Service runs at `http://127.0.0.1:8310` (configurable).
@@ -71,7 +71,7 @@ Service runs at `http://127.0.0.1:8310` (configurable).
 ### Start the MCP Server
 
 ```bash
-python -m specdenoise_mcp --transport http --port 8311
+python -m specdenoise_mcp.server --port 8311
 ```
 
 ### Access the Website
@@ -135,7 +135,7 @@ This platform implements the SpecDenoise algorithm from:
 
 Upstream implementation: https://github.com/FanzhouKong/project_hoffman
 
-Pinned to commit: `a1b2c3d` (see `specdenoise_core/upstream.py`)
+Pinned to commit: `32533ab7deff1a50345bad65871321b5535b243f` (see `specdenoise_core/upstream.py`)
 
 License: MIT (upstream), Apache 2.0 (this platform)
 
