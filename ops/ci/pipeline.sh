@@ -17,15 +17,7 @@ mypy specdenoise_core specdenoise_service specdenoise_mcp
 
 # Stage 3: Unit tests
 echo "Stage 3: Unit tests"
-pytest tests/ -v --cov=specdenoise_core --cov=specdenoise_service --cov-report=xml
-
-# Stage 4: Scientific regression tests
-echo "Stage 4: Scientific regression tests"
-pytest tests/test_scientific.py -v
-
-# Stage 5: Integration tests
-echo "Stage 5: Integration tests"
-pytest tests/test_integration.py -v || echo "Integration tests not yet implemented"
+python -m pytest tests/ -v --cov=specdenoise_core --cov=specdenoise_service --cov-report=xml
 
 # Stage 6: Security checks
 echo "Stage 6: Security checks"
@@ -33,6 +25,6 @@ bandit -r specdenoise_core specdenoise_service specdenoise_mcp
 
 # Stage 7: Build
 echo "Stage 7: Build"
-python setup.py sdist bdist_wheel || echo "Build step skipped (no setup.py yet)"
+python -m compileall -q specdenoise_core specdenoise_service specdenoise_mcp
 
 echo "=== CI/CD Pipeline Complete ==="

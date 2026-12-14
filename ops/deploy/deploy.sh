@@ -56,12 +56,6 @@ sudo -u "$SERVICE_USER" python3 -m venv "$VENV_DIR"
 sudo -u "$SERVICE_USER" "$VENV_DIR/bin/pip" install --upgrade pip setuptools wheel
 sudo -u "$SERVICE_USER" "$VENV_DIR/bin/pip" install -r "$APP_DIR/requirements.txt"
 
-# Install upstream Project Hoffman
-echo "   Installing Project Hoffman (upstream)..."
-sudo -u "$SERVICE_USER" "$VENV_DIR/bin/pip" install git+https://github.com/FanzhouKong/project_hoffman.git@main || {
-    echo "   Warning: Could not install from GitHub automatically"
-    echo "   You may need to install manually: pip install specdenoise"
-}
 echo "   ✓ Virtual environment ready"
 
 echo "5. Installing configuration..."

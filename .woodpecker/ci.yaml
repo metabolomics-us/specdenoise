@@ -1,0 +1,26 @@
+when:
+  - event: [pull_request, push, manual]
+
+skip_clone: true
+
+labels:
+  cluster: hive
+
+steps:
+  - name: checkout
+    image: bash
+    commands:
+      - 'set -eu'
+      - 'git init -q -b "${CI_COMMIT_BRANCH:-work-session}" .'
+      - 'git remote add origin "https://github.com/${CI_REPO}.git"'
+      - 'git fetch --no-tags --depth=1 origin "${CI_COMMIT_SHA}"'
+      - 'git checkout -q FETCH_HEAD'
+
+  - name: test
+    image: bash
+    commands:
+      - 'set -eu'
+      - 'python3 -m venv .venv-ci'
+      - '.venv-ci/bin/python -m pip install -r requirements.txt'
+      - '.venv-ci/bin/python -m compileall -q specdenoise_core specdenoise_mcp specdenoise_service'
+      - '.venv-ci/bin/python -m pytest -q'

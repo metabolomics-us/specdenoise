@@ -12,18 +12,18 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional
 
 import orjson
 from fastapi import FastAPI, Request, Response
-from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StrictBool, StrictInt, StrictFloat, StrictStr
+from pydantic import BaseModel, Field, StrictBool, StrictInt
 from pydantic import ValidationError
 
-from specdenoise_core.contracts import SpectrumRequest
+from specdenoise_core.contracts import SpectrumRequest, StrategyType
+from specdenoise_core.upstream import get_upstream_version, parse_adduct, validate_formula
 from specdenoise_core.engine import denoise_spectrum
 from specdenoise_service.config import Config
 from specdenoise_service.limits import TokenBucket
@@ -36,27 +36,29 @@ log = logging.getLogger("specdenoise_service.access")
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; "
             "form-action 'none'; frame-ancestors 'none'")
 
-_Number = Union[StrictInt, StrictFloat]
+class SpectrumOptions(BaseModel):
+    strategy: StrategyType = "auto"
+    electronic: StrictBool = True
+    isotopes: StrictBool = True
+    top_k: StrictInt = Field(default=5, ge=1, le=100)
+    tol_ppm: float = Field(default=10.0, ge=0, allow_inf_nan=False)
+    tol_abs: float = Field(default=0.003, ge=0, allow_inf_nan=False)
 
 
 class SpectrumApiRequest(BaseModel):
     """API request for single spectrum denoising."""
+
+    spectrum_id: Optional[str] = None
     precursor_mz: float
     polarity: str
-    charge: int = 1
-    formula: Optional[str] = None
-    adduct: Optional[str] = None
+    charge: Optional[StrictInt] = None
+    formula: Optional[str] = Field(default=None, max_length=128)
+    adduct: Optional[str] = Field(default=None, max_length=128)
     instrument: Optional[str] = None
     collision_energy: Optional[float] = None
     peaks: Optional[List[List[float]]] = None
     spectrum: Optional[str] = None
-    options: Dict[str, Any] = {}
-
-
-class BatchApiRequest(BaseModel):
-    """API request for batch processing."""
-    spectra: List[Dict[str, Any]]
-    options: Dict[str, Any] = {}
+    options: SpectrumOptions = Field(default_factory=SpectrumOptions)
 
 
 class ApiError(Exception):
@@ -94,10 +96,20 @@ def _validate_spectrum_request(raw: Dict[str, Any], config: Config) -> SpectrumR
     # Convert polarity to standard form
     polarity = "positive" if req.polarity in ("positive", "pos") else "negative"
     
-    # Validate charge
-    if req.charge not in (1, -1, 2, -2, 3, -3):
-        raise ApiError(422, "charge: must be ±1, ±2, or ±3")
-    
+    sign = 1 if polarity == "positive" else -1
+    try:
+        adduct = parse_adduct(req.adduct) if req.adduct is not None else None
+        formula = validate_formula(req.formula) if req.formula is not None else None
+    except (OverflowError, ValueError) as err:
+        raise ApiError(422, "formula or adduct contains an invalid count") from err
+    if req.adduct is not None and adduct is None:
+        raise ApiError(422, "adduct: unsupported adduct")
+    charge = req.charge if req.charge is not None else (adduct[2] if adduct else sign)
+    if charge not in (sign, 2 * sign, 3 * sign) or (adduct and charge != adduct[2]):
+        raise ApiError(422, "charge: must agree with polarity and adduct")
+    if req.formula is not None and (formula is None or not formula.any()):
+        raise ApiError(422, "formula: invalid molecular formula")
+
     # Validate precursor m/z
     if not (math.isfinite(req.precursor_mz) and req.precursor_mz > 0):
         raise ApiError(422, "precursor_mz: must be a finite number greater than zero")
@@ -128,19 +140,21 @@ def _validate_spectrum_request(raw: Dict[str, Any], config: Config) -> SpectrumR
     
     if not peaks:
         raise ApiError(422, "no peaks found")
+    if not math.isfinite(sum(intensity for _, intensity in peaks)):
+        raise ApiError(422, "total intensity must be finite")
     
     # Build SpectrumRequest
     return SpectrumRequest(
-        spectrum_id=raw.get("spectrum_id"),
+        spectrum_id=req.spectrum_id,
         precursor_mz=req.precursor_mz,
         polarity=polarity,
-        charge=req.charge,
+        charge=charge,
         formula=req.formula,
         adduct=req.adduct,
         instrument=req.instrument,
         collision_energy=req.collision_energy,
         peaks=peaks,
-        options=req.options,
+        options=req.options.model_dump(),
     )
 
 
@@ -211,36 +225,42 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(429, "too many requests in progress for this client; retry later",
                            {"Retry-After": "1"})
     
-    async def handle_denoise(request: Request, spectrum_request: SpectrumRequest, 
-                           strategy: str = "auto") -> Response:
-        """Handle a denoising request."""
+    @app.exception_handler(ApiError)
+    async def handle_api_error(request: Request, err: ApiError) -> Response:
+        return _json(err.status, {"detail": err.detail}, err.headers)
+
+    @contextlib.asynccontextmanager
+    async def reserve_worker(request: Request):
+        key = client_key(request)
+        allowed, wait = limiter.allow(key, time.monotonic())
+        if not allowed:
+            raise ApiError(429, "rate limit exceeded; retry later",
+                           {"Retry-After": str(max(1, math.ceil(wait)))})
+        check_capacity(key)
+        state["pending"] += 1
+        state["clients"][key] = state["clients"].get(key, 0) + 1
+        try:
+            yield
+        finally:
+            state["pending"] -= 1
+            state["clients"][key] -= 1
+            if not state["clients"][key]:
+                del state["clients"][key]
+
+    async def run_denoise(spectrum_request: SpectrumRequest):
+        loop = asyncio.get_running_loop()
+        work = loop.run_in_executor(state["executor"], denoise_spectrum, spectrum_request)
+        try:
+            return await asyncio.shield(work)
+        except asyncio.CancelledError:
+            await work
+            raise
+
+    async def handle_denoise(request: Request, spectrum_request: SpectrumRequest) -> Response:
         start = time.monotonic()
         try:
-            # Rate limiting
-            allowed, wait = limiter.allow(client_key(request), time.monotonic())
-            if not allowed:
-                raise ApiError(429, "rate limit exceeded; retry later",
-                               {"Retry-After": str(max(1, int(math.ceil(wait))))})
-            
-            key = client_key(request)
-            check_capacity(key)
-            
-            # Submit to worker thread
-            state["pending"] += 1
-            state["clients"][key] = state["clients"].get(key, 0) + 1
-            
-            try:
-                loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(
-                    state["executor"],
-                    lambda: denoise_spectrum(spectrum_request, strategy)
-                )
-            finally:
-                state["pending"] -= 1
-                state["clients"][key] -= 1
-                if not state["clients"][key]:
-                    del state["clients"][key]
-            
+            async with reserve_worker(request):
+                result = await run_denoise(spectrum_request)
             # Convert to dict for JSON
             response_dict = {
                 "request_id": result.request_id,
@@ -288,7 +308,7 @@ def create_app(config: Config) -> FastAPI:
                 "fingerprint": result.fingerprint,
             }
             
-            return _json(200, response_dict)
+            return _json(500 if result.status == "failed" else 200, response_dict)
             
         except ApiError as err:
             return _json(err.status, {"detail": err.detail}, err.headers)
@@ -326,9 +346,7 @@ def create_app(config: Config) -> FastAPI:
             raise ApiError(422, "body is not valid JSON")
         
         spectrum_request = _validate_spectrum_request(raw, config)
-        strategy = raw.get("options", {}).get("strategy", "auto")
-        
-        return await handle_denoise(request, spectrum_request, strategy)
+        return await handle_denoise(request, spectrum_request)
     
     # Batch processing
     @app.post("/v1/classify/batch")
@@ -366,33 +384,34 @@ def create_app(config: Config) -> FastAPI:
         failed = 0
         unsupported = 0
         
-        for spec_req in spectrum_requests:
-            try:
-                result = denoise_spectrum(spec_req)
-                results.append({
-                    "spectrum_id": result.spectrum_id,
-                    "status": result.status,
-                    "denoising_applied": result.denoising_applied,
-                    "retained_peak_count": result.retained_peak_count,
-                    "removed_peak_count": result.removed_peak_count,
-                    "retained_intensity_fraction": result.retained_intensity_fraction,
-                    "runtime_ms": result.runtime_ms,
-                })
+        async with reserve_worker(request):
+            for spec_req in spectrum_requests:
+                try:
+                    result = await run_denoise(spec_req)
+                    results.append({
+                        "spectrum_id": result.spectrum_id,
+                        "status": result.status,
+                        "denoising_applied": result.denoising_applied,
+                        "retained_peak_count": result.retained_peak_count,
+                        "removed_peak_count": result.removed_peak_count,
+                        "retained_intensity_fraction": result.retained_intensity_fraction,
+                        "runtime_ms": result.runtime_ms,
+                    })
                 
-                if result.status == "success":
-                    completed += 1
-                elif result.status == "unsupported":
-                    unsupported += 1
-                else:
+                    if result.status == "success":
+                        completed += 1
+                    elif result.status == "unsupported":
+                        unsupported += 1
+                    else:
+                        failed += 1
+                except Exception as e:
+                    log.error("Batch item failed: %s", str(e))
+                    results.append({
+                        "spectrum_id": spec_req.spectrum_id,
+                        "status": "failed",
+                        "error": "Processing failed",
+                    })
                     failed += 1
-            except Exception as e:
-                log.error("Batch item failed: %s", str(e))
-                results.append({
-                    "spectrum_id": spec_req.spectrum_id,
-                    "status": "failed",
-                    "error": "Processing failed",
-                })
-                failed += 1
         
         response = {
             "request_id": str(uuid.uuid4()),
@@ -413,7 +432,7 @@ def create_app(config: Config) -> FastAPI:
         return _json(200, {
             "schema_version": "1.0",
             "algorithm_versions": {
-                "specdenoise": "1.3.1",
+                "specdenoise": get_upstream_version(),
             },
             "strategies": ["t0", "t1", "auto", "free"],
             "max_peaks": config.max_peaks,
@@ -429,7 +448,7 @@ def create_app(config: Config) -> FastAPI:
     async def reason_codes() -> Response:
         """Return reason code definitions."""
         from specdenoise_core.upstream import get_reason_codes
-        return _json(200, {"codes": get_reason_codes()})
+        return _json(200, {"codes": {str(code): text for code, text in get_reason_codes().items()}})
     
     # Info endpoint
     @app.get("/v1/info")
@@ -444,12 +463,6 @@ def create_app(config: Config) -> FastAPI:
             "upstream_commit": get_upstream_commit(),
             "upstream_repo": "https://github.com/FanzhouKong/project_hoffman",
         })
-    
-    # MCP server endpoint (placeholder - will be implemented)
-    @app.get("/mcp", include_in_schema=False)
-    async def mcp_guide() -> Response:
-        """Serve MCP connection guide."""
-        return FileResponse(static_dir / "mcp.html", media_type="text/html")
     
     # Static file serving
     static_dir = Path(__file__).resolve().parent / "static"

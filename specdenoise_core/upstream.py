@@ -10,28 +10,23 @@ License: MIT (upstream)
 """
 from __future__ import annotations
 
-import subprocess
+import json
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from importlib.metadata import distribution
+from typing import Dict, Optional, Tuple
 
 import numpy as np
+import specdenoise
+from specdenoise import formula as upstream_formula
 
-# Pin to immutable commit - verified 2026-05-19
 UPSTREAM_REPO = "https://github.com/FanzhouKong/project_hoffman"
-UPSTREAM_COMMIT = "main"  # Will be pinned to specific commit after verification
-UPSTREAM_VERSION = "1.3.1"  # From specdenoise/__init__.py
+UPSTREAM_COMMIT = "32533ab7deff1a50345bad65871321b5535b243f"
 
-# Import upstream modules (installed as dependency)
-try:
-    import specdenoise
-    from specdenoise import formula as upstream_formula
-    from specdenoise import losses as upstream_losses
-except ImportError:
-    # Fallback for development - will be replaced by proper dependency
-    raise ImportError(
-        "Project Hoffman specdenoise not installed. "
-        "Run: pip install git+https://github.com/FanzhouKong/project_hoffman.git@{UPSTREAM_COMMIT}"
-    )
+# A matching version alone cannot distinguish different revisions of Hoffman.
+origin = json.loads(distribution("peak3d").read_text("direct_url.json") or "{}")
+if (origin.get("url") != UPSTREAM_REPO + ".git"
+        or origin.get("vcs_info", {}).get("commit_id") != UPSTREAM_COMMIT):
+    raise ImportError("Install the pinned Project Hoffman dependency from requirements.txt")
 
 
 @dataclass
@@ -102,7 +97,7 @@ def call_upstream(
         top_k=params.top_k,
         margin=params.margin,
         prune_margin=params.prune_margin,
-        tier=params.tier,
+        tier="auto" if params.tier == "t1" else params.tier,
         elements=params.elements,
         element_caps=params.element_caps,
         even_electron=params.even_electron,
@@ -180,7 +175,7 @@ def get_reason_codes() -> Dict[int, str]:
     3: removed: no permitted loss
     4: removed: above the precursor
     5: removed: electronic noise (identical intensities)
-    6: untouched (charge > 1 or unparsable formula)
+    6: unsupported charge
     """
     return {
         0: "Permitted neutral loss",
@@ -195,7 +190,7 @@ def get_reason_codes() -> Dict[int, str]:
 
 def get_upstream_version() -> str:
     """Return version of upstream specdenoise package."""
-    return UPSTREAM_VERSION
+    return specdenoise.__version__
 
 
 def get_upstream_commit() -> str:

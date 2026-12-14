@@ -89,14 +89,14 @@ nav a.active {
 /* Main Layout */
 main {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
   margin-bottom: 3rem;
 }
 
 @media (min-width: 992px) {
   main {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -237,9 +237,25 @@ tbody tr:hover {
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   padding: 1rem;
-  margin: 1rem 0;
-  min-height: 300px;
-  position: relative;
+  margin: 0 0 1rem;
+}
+
+.spectrum-plot canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.spectrum-plot figcaption {
+  text-align: center;
+}
+
+.decision-retained {
+  color: #005e76;
+}
+
+.decision-removed {
+  color: #ab3b25;
 }
 
 /* Error Section */
@@ -281,8 +297,21 @@ footer a:hover {
     gap: 0.5rem;
   }
   
+  section {
+    padding: 1rem;
+  }
+
+  .decisions-table th,
+  .decisions-table td,
+  .candidates-section th,
+  .candidates-section td {
+    padding: 0.5rem 0.375rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
   .summary {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -292,6 +321,7 @@ footer a:hover {
   font-size: 0.875rem;
 }
 
+[hidden],
 .hidden {
   display: none;
 }
@@ -331,4 +361,47 @@ label {
   display: flex;
   align-items: center;
   cursor: pointer;
+}
+.mcp-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+.tool-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin: 1rem 0;
+}
+.tool-name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin-bottom: 0.5rem;
+}
+.tool-description {
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+}
+.code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    padding: 1rem;
+    overflow-x: auto;
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 0.875rem;
+}
+.endpoint {
+    background: var(--primary);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.25rem;
+    display: inline-block;
+    font-family: monospace;
+    margin: 0.5rem 0;
+}
+
+.decisions-table, .candidates-section {
+  overflow-x: auto;
 }

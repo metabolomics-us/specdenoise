@@ -52,19 +52,6 @@ pip install -r requirements.txt
 echo "✓ Dependencies installed"
 echo
 
-# Install upstream Project Hoffman (if not already available)
-echo "Installing Project Hoffman (upstream)..."
-if python3 -c "import specdenoise" 2>/dev/null; then
-    echo "✓ specdenoise already installed"
-else
-    echo "Installing from GitHub..."
-    pip install git+https://github.com/FanzhouKong/project_hoffman.git@main || {
-        echo "Warning: Could not install from GitHub. You may need to install manually."
-        echo "See: https://github.com/FanzhouKong/project_hoffman"
-    }
-fi
-echo
-
 # Create necessary directories
 echo "Creating directories..."
 mkdir -p specdenoise_core/adapters
