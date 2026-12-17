@@ -6,7 +6,7 @@
 # specdenoise_deploy_ssh_key, released to push events only). The head accepts
 # that key only from the fabric and the CI agents' subnet, and only as the forced command
 # `deploy <sha>`. It then re-checks the SHA against GitHub on its own:
-#   * the tip of origin/work-session (the default branch) -> deploy
+#   * the tip of origin/main (the default branch) -> deploy
 #   * an older commit of that branch                       -> "superseded"
 #   * anything else                                        -> refused
 # The build, health gate on fresh ports, symlink swap, restart and rollback all run there
