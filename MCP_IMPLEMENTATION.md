@@ -95,7 +95,7 @@ MemoryMax=1G
 ```bash
 ssh woodpecker-ci
 cd /opt/specdenoise-service/app
-sudo -u specdenoise git pull origin work-session
+sudo -u specdenoise git pull origin main
 ```
 
 ### Step 2: Install Systemd Service

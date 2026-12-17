@@ -1,6 +1,6 @@
 # SpecDenoise Deployment Guide
 
-> **CI deploys it.** A push to `work-session` (this repo has no `main`) runs `.woodpecker/deploy.yaml`, which asks the
+> **CI deploys it.** A push to `main` (the default branch since 2026-12-17; it was `work-session` before) runs `.woodpecker/deploy.yaml`, which asks the
 > whiteale head over an SSH forced command to build, health-gate, swap and restart a new candidate tree (role
 > `specdenoise_deploy` in fiehnlab-slurm-cluster, runbook `docs/runbooks/specdenoise.md` there). The manual steps below
 > are the fallback and the description of the layout.
