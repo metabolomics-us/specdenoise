@@ -12,6 +12,7 @@
 when:
   - event: push
     branch: work-session
+  # manual: only the checkout runs (the deploy step is push-only); a connectivity-free dry run.
   - event: manual
 
 depends_on:

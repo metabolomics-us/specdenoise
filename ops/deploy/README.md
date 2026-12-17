@@ -1,5 +1,10 @@
 # SpecDenoise Deployment Guide
 
+> **CI deploys it.** A push to `work-session` (this repo has no `main`) runs `.woodpecker/deploy.yaml`, which asks the
+> whiteale head over an SSH forced command to build, health-gate, swap and restart a new candidate tree (role
+> `specdenoise_deploy` in fiehnlab-slurm-cluster, runbook `docs/runbooks/specdenoise.md` there). The manual steps below
+> are the fallback and the description of the layout.
+
 This document describes how to deploy the SpecDenoise platform to production.
 
 ## Prerequisites

@@ -26,7 +26,7 @@ fi
 # can neither resolve nor route to the fabric name kvm-node-12.
 HEAD_HOST=whiteale.fiehnlab.ucdavis.edu
 HEAD_IP=128.120.143.172
-# kvm-node-12's host key, pinned: a changed key must fail, not be learned.
+# The head's (kvm-node-12, public name above) ed25519 host key, pinned: a changed key must fail, not be learned.
 HEAD_HOSTKEY='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHMt2xwn2FY7cK/wL365s/nKA8X41jyRJHRI3n9nRcwL'
 
 dir=$(mktemp -d)
