@@ -1,0 +1,48 @@
+# Woodpecker CI (ci.metabolomics.us) -- deploy specdenoise to whiteale on merge.
+#
+# A push to the default branch (work-session; the repo has no `main`) asks the whiteale
+# head to deploy that commit, after the ci workflow (tests) succeeded. The head re-checks the
+# SHA against GitHub, builds a candidate tree and venv as the service account, health-gates it
+# on fresh ports, swaps the app/venv symlinks, restarts both units, rolls back on failed health
+# and keeps the previous candidate (fiehnlab-slurm-cluster role specdenoise_deploy).
+#
+# Exec backend, as airtable-mcp: `image:` names an executable on the agent (`bash`), so
+# skip_clone + plain git with the forge credential the agent stages. egress: whiteale keeps the
+# job off hive compute nodes, which cannot reach the CI forwards.
+when:
+  - event: push
+    branch: work-session
+  # manual: only the checkout runs (the deploy step is push-only); a connectivity-free dry run.
+  - event: manual
+
+depends_on:
+  - ci
+
+skip_clone: true
+
+labels:
+  cluster: hive
+  backend: local
+  egress: whiteale
+
+steps:
+  - name: checkout
+    image: bash
+    commands:
+      - 'set -eu'
+      - 'git init -q -b "${CI_COMMIT_BRANCH:-work-session}" .'
+      - 'git remote add origin "https://github.com/${CI_REPO}.git"'
+      - 'git fetch --no-tags --depth=1 origin "$CI_COMMIT_SHA"'
+      - 'git checkout -q FETCH_HEAD'
+      - 'git --no-pager log --oneline -1'
+
+  - name: deploy
+    image: bash
+    when:
+      - event: push
+        branch: work-session
+    environment:
+      SPECDENOISE_DEPLOY_SSH_KEY:
+        from_secret: specdenoise_deploy_ssh_key
+    commands:
+      - 'bash ops/ci/woodpecker-deploy.sh'
