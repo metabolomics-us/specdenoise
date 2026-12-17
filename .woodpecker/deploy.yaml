@@ -30,7 +30,6 @@ steps:
     image: bash
     commands:
       - 'set -eu'
-      - 'test -r /etc/woodpecker-git-credentials || { echo "the job staged no forge credential" >&2; exit 1; }'
       - 'git init -q -b "${CI_COMMIT_BRANCH:-work-session}" .'
       - 'git remote add origin "https://github.com/${CI_REPO}.git"'
       - 'git fetch --no-tags --depth=1 origin "$CI_COMMIT_SHA"'
