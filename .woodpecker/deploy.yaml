@@ -1,6 +1,6 @@
 # Woodpecker CI (ci.metabolomics.us) -- deploy specdenoise to whiteale on merge.
 #
-# A push to the default branch (work-session; the repo has no `main`) asks the whiteale
+# A push to the default branch (main) asks the whiteale
 # head to deploy that commit, after the ci workflow (tests) succeeded. The head re-checks the
 # SHA against GitHub, builds a candidate tree and venv as the service account, health-gates it
 # on fresh ports, swaps the app/venv symlinks, restarts both units, rolls back on failed health
@@ -11,7 +11,7 @@
 # job off hive compute nodes, which cannot reach the CI forwards.
 when:
   - event: push
-    branch: work-session
+    branch: main
   # manual: only the checkout runs (the deploy step is push-only); a connectivity-free dry run.
   - event: manual
 
@@ -30,7 +30,7 @@ steps:
     image: bash
     commands:
       - 'set -eu'
-      - 'git init -q -b "${CI_COMMIT_BRANCH:-work-session}" .'
+      - 'git init -q -b "${CI_COMMIT_BRANCH:-main}" .'
       - 'git remote add origin "https://github.com/${CI_REPO}.git"'
       - 'git fetch --no-tags --depth=1 origin "$CI_COMMIT_SHA"'
       - 'git checkout -q FETCH_HEAD'
@@ -40,7 +40,7 @@ steps:
     image: bash
     when:
       - event: push
-        branch: work-session
+        branch: main
     environment:
       SPECDENOISE_DEPLOY_SSH_KEY:
         from_secret: specdenoise_deploy_ssh_key
